@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GPT Image 2 黑皮书·精简版</title>
+  <style>
+    :root {
+      --bg:#07080b;
+      --panel:rgba(10,12,18,.86);
+      --text:#f4f0e8;
+      --muted:#bdb7aa;
+      --gold:#c9a85d;
+      --line:rgba(201,168,93,.35);
+    }
+    * { box-sizing:border-box; }
+    html,body {
+      margin:0; background:var(--bg); color:var(--text);
+      font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+      height:100%;
+    }
+    body.ui-hidden .chrome { opacity:0; pointer-events:none; }
+    body.ui-hidden .edge-btn { opacity:0; pointer-events:none; }
+    .shell {
+      position:fixed; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(201,168,93,.08), transparent 28%),
+        radial-gradient(circle at 80% 85%, rgba(201,168,93,.05), transparent 26%),
+        #07080b;
+    }
+    .page-wrap {
+      width:min(96vw, 177.78vh);
+      aspect-ratio:16 / 9;
+      position:relative;
+      border:1px solid rgba(201,168,93,.18);
+      box-shadow:0 28px 80px rgba(0,0,0,.45);
+      border-radius:18px;
+      overflow:hidden;
+      background:#000;
+    }
+    .page-wrap img {
+      width:100%; height:100%; object-fit:contain; display:block; background:#000;
+    }
+    .chrome {
+      position:fixed; left:24px; top:24px;
+      display:flex; gap:14px; align-items:flex-start;
+      transition:opacity .2s ease;
+    }
+    .badge, .pager {
+      background:var(--panel); border:1px solid var(--line); border-radius:16px;
+      padding:14px 18px; backdrop-filter: blur(12px);
+    }
+    .badge .eyebrow {
+      color:var(--gold); font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    }
+    .badge .title {
+      margin-top:8px; font-size:18px; line-height:1.45; max-width:380px;
+    }
+    .badge .hint {
+      margin-top:8px; font-size:12px; color:var(--muted);
+    }
+    .pager {
+      position:fixed; right:24px; top:24px; min-width:118px; text-align:right;
+      transition:opacity .2s ease;
+    }
+    .pager .num { font-size:26px; font-weight:700; color:var(--gold); }
+    .pager .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+    .edge-btn {
+      position:fixed; top:50%; transform:translateY(-50%);
+      width:56px; height:56px; border-radius:50%;
+      border:1px solid var(--line); background:rgba(10,12,18,.82);
+      color:var(--text); font-size:24px; cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+      backdrop-filter: blur(12px);
+      transition:opacity .2s ease, background .2s ease;
+    }
+    .edge-btn:hover { background:rgba(16,18,26,.95); }
+    .prev { left:24px; }
+    .next { right:24px; }
+    .bottom-bar {
+      position:fixed; left:24px; right:24px; top:auto; bottom:22px;
+      display:flex; align-items:center; gap:16px;
+      transition:opacity .2s ease;
+    }
+    .progress {
+      flex:1; height:8px; border-radius:999px; overflow:hidden;
+      background:rgba(255,255,255,.08); border:1px solid rgba(201,168,93,.18);
+    }
+    .progress > div {
+      height:100%; width:0%;
+      background:linear-gradient(90deg, rgba(201,168,93,.65), rgba(201,168,93,1));
+    }
+    .bottom-note {
+      min-width:210px; text-align:right; font-size:12px; color:var(--muted);
+    }
+    .toggle-ui {
+      position:fixed; bottom:78px; right:24px;
+      border:1px solid var(--line); background:rgba(10,12,18,.82);
+      color:var(--text); border-radius:999px; padding:10px 14px; cursor:pointer;
+    }
+    body.ui-hidden .toggle-ui { opacity:.55; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="page-wrap"><img id="pageImage" alt="page" /></div>
+  </div>
+
+  <div class="chrome badge">
+    <div>
+      <div class="eyebrow">GPT IMAGE 2 BLACK BOOK · LITE</div>
+      <div class="title" id="pageTitle"></div>
+      <div class="hint">左右方向键翻页，H 隐藏界面，F 全屏</div>
+    </div>
+  </div>
+
+  <div class="pager chrome">
+    <div class="num" id="pageNum"></div>
+    <div class="meta" id="pageMeta"></div>
+  </div>
+
+  <button class="edge-btn prev" id="prevBtn" aria-label="上一页">‹</button>
+  <button class="edge-btn next" id="nextBtn" aria-label="下一页">›</button>
+
+  <div class="bottom-bar chrome">
+    <div class="progress"><div id="progressFill"></div></div>
+    <div class="bottom-note" id="bottomNote"></div>
+  </div>
+
+  <button class="toggle-ui" id="toggleBtn">隐藏界面</button>
+
+  <script>
+    const pages = [{"title": "P01 PPT主页", "src": "./visual-assets/slide01-cover.png", "kind": "slide", "label": "P01"}, {"title": "P02 PPT主页", "src": "./visual-assets/slide02-toc.png", "kind": "slide", "label": "P02"}, {"title": "P03 PPT主页", "src": "./visual-assets/slide03-ch1.png", "kind": "slide", "label": "P03"}, {"title": "P04 PPT主页", "src": "./visual-assets/slide04-answer.png", "kind": "slide", "label": "P04"}, {"title": "P05 PPT主页", "src": "./visual-assets/slide05-old-problems.png", "kind": "slide", "label": "P05"}, {"title": "P06 PPT主页", "src": "./visual-assets/slide06-fatal-errors.png", "kind": "slide", "label": "P06"}, {"title": "P07 PPT主页", "src": "./visual-assets/slide07-fixes-pain.png", "kind": "slide", "label": "P07"}, {"title": "P08 PPT主页", "src": "./visual-assets/slide08-positioning.png", "kind": "slide", "label": "P08"}, {"title": "P09 PPT主页", "src": "./visual-assets/slide09-shift.png", "kind": "slide", "label": "P09"}, {"title": "P10 PPT主页", "src": "./visual-assets/slide10-ch2.png", "kind": "slide", "label": "P10"}, {"title": "P11 PPT主页", "src": "./visual-assets/slide11-text-power.png", "kind": "slide", "label": "P11"}, {"title": "P12 PPT主页", "src": "./visual-assets/slide12-semantic.png", "kind": "slide", "label": "P12"}, {"title": "P13 PPT主页", "src": "./visual-assets/slide13-relations.png", "kind": "slide", "label": "P13"}, {"title": "P14 PPT主页", "src": "./visual-assets/slide14-multi-constraint.png", "kind": "slide", "label": "P14"}, {"title": "P15 PPT主页", "src": "./visual-assets/slide15-workflow.png", "kind": "slide", "label": "P15"}, {"title": "P16 PPT主页", "src": "./visual-assets/slide16-demo-production.png", "kind": "slide", "label": "P16"}, {"title": "P17 PPT主页", "src": "./visual-assets/slide17-ch3.png", "kind": "slide", "label": "P17"}, {"title": "P18 PPT主页", "src": "./visual-assets/slide18-industry-efficiency.png", "kind": "slide", "label": "P18"}, {"title": "P19 PPT主页", "src": "./visual-assets/slide19-industry-bridge.png", "kind": "slide", "label": "P19"}, {"title": "P20 PPT主页", "src": "./visual-assets/slide20-animation.png", "kind": "slide", "label": "P20"}, {"title": "P21 PPT主页", "src": "./visual-assets/slide21-show-me.png", "kind": "slide", "label": "P21"}, {"title": "P22 PPT主页", "src": "./visual-assets/slide22-exhibition.png", "kind": "slide", "label": "P22"}, {"title": "P23 PPT主页", "src": "./visual-assets/slide23-corporate-film.png", "kind": "slide", "label": "P23"}, {"title": "P24 PPT主页", "src": "./visual-assets/slide24-museum-science.png", "kind": "slide", "label": "P24"}, {"title": "P25 PPT主页", "src": "./visual-assets/slide25-save-communication.png", "kind": "slide", "label": "P25"}, {"title": "P26 PPT主页", "src": "./visual-assets/slide26-boundaries.png", "kind": "slide", "label": "P26"}, {"title": "P27 PPT主页", "src": "./visual-assets/slide27-ch4.png", "kind": "slide", "label": "P27"}, {"title": "P28 PPT主页", "src": "./visual-assets/slide28-cases-intro.png", "kind": "slide", "label": "P28"}, {"title": "P29 PPT主页", "src": "./visual-assets/slide29-cultural-figure.png", "kind": "slide", "label": "P29"}, {"title": "P30 PPT主页", "src": "./visual-assets/slide30-historical-social.png", "kind": "slide", "label": "P30"}, {"title": "P31 PPT主页", "src": "./visual-assets/slide31-vintage-photo.png", "kind": "slide", "label": "P31"}, {"title": "P32 PPT主页", "src": "./visual-assets/slide32-exhibition-infographic.png", "kind": "slide", "label": "P32"}, {"title": "P33 PPT主页", "src": "./visual-assets/slide33-proposal-board.png", "kind": "slide", "label": "P33"}, {"title": "P34 PPT主页", "src": "./visual-assets/slide34-packaging-menu.png", "kind": "slide", "label": "P34"}, {"title": "P35 PPT主页", "src": "./visual-assets/slide35-dense-ad.png", "kind": "slide", "label": "P35"}, {"title": "P36 PPT主页", "src": "./visual-assets/slide36-compare.png", "kind": "slide", "label": "P36"}, {"title": "P37 PPT主页", "src": "./visual-assets/slide37-business-takeaway.png", "kind": "slide", "label": "P37"}, {"title": "P38 PPT主页", "src": "./visual-assets/slide38-ch5.png", "kind": "slide", "label": "P38"}, {"title": "P39 PPT主页", "src": "./visual-assets/slide39-risk.png", "kind": "slide", "label": "P39"}, {"title": "P40 PPT主页", "src": "./visual-assets/slide40-closing.png", "kind": "slide", "label": "P40"}, {"title": "附录 P01", "src": "./appendix-pages-final/gpt-appendix-p01.png", "kind": "appendix", "label": "P01"}, {"title": "附录 P02", "src": "./appendix-pages-final/gpt-appendix-p02.png", "kind": "appendix", "label": "P02"}, {"title": "附录 P03", "src": "./appendix-pages-final/gpt-appendix-p03.png", "kind": "appendix", "label": "P03"}, {"title": "附录 P04", "src": "./appendix-pages-final/gpt-appendix-p04.png", "kind": "appendix", "label": "P04"}, {"title": "附录 P05", "src": "./appendix-pages-final/gpt-appendix-p05.png", "kind": "appendix", "label": "P05"}, {"title": "附录 P06", "src": "./appendix-pages-final/gpt-appendix-p06.png", "kind": "appendix", "label": "P06"}, {"title": "附录 P07", "src": "./appendix-pages-final/gpt-appendix-p07.png", "kind": "appendix", "label": "P07"}, {"title": "附录 P08", "src": "./appendix-pages-final/gpt-appendix-p08.png", "kind": "appendix", "label": "P08"}, {"title": "附录 P09", "src": "./appendix-pages-final/gpt-appendix-p09.png", "kind": "appendix", "label": "P09"}, {"title": "附录 P10", "src": "./appendix-pages-final/gpt-appendix-p10.png", "kind": "appendix", "label": "P10"}, {"title": "附录 P11", "src": "./appendix-pages-final/gpt-appendix-p11.png", "kind": "appendix", "label": "P11"}, {"title": "附录 P12", "src": "./appendix-pages-final/gpt-appendix-p12.png", "kind": "appendix", "label": "P12"}, {"title": "附录 P13", "src": "./appendix-pages-final/gpt-appendix-p13.png", "kind": "appendix", "label": "P13"}, {"title": "附录 P14", "src": "./appendix-pages-final/gpt-appendix-p14.png", "kind": "appendix", "label": "P14"}, {"title": "附录 P15", "src": "./appendix-pages-final/gpt-appendix-p15.png", "kind": "appendix", "label": "P15"}, {"title": "附录 P16", "src": "./appendix-pages-final/gpt-appendix-p16.png", "kind": "appendix", "label": "P16"}, {"title": "附录 P17", "src": "./appendix-pages-final/gpt-appendix-p17.png", "kind": "appendix", "label": "P17"}, {"title": "附录 P18", "src": "./appendix-pages-final/gpt-appendix-p18.png", "kind": "appendix", "label": "P18"}, {"title": "附录 P19", "src": "./appendix-pages-final/gpt-appendix-p19.png", "kind": "appendix", "label": "P19"}, {"title": "附录 P20", "src": "./appendix-pages-final/gpt-appendix-p20.png", "kind": "appendix", "label": "P20"}, {"title": "附录 P21", "src": "./appendix-pages-final/gpt-appendix-p21.png", "kind": "appendix", "label": "P21"}, {"title": "附录 P22", "src": "./appendix-pages-final/gpt-appendix-p22.png", "kind": "appendix", "label": "P22"}, {"title": "附录 P23", "src": "./appendix-pages-final/gpt-appendix-p23.png", "kind": "appendix", "label": "P23"}, {"title": "附录 P24", "src": "./appendix-pages-final/gpt-appendix-p24.png", "kind": "appendix", "label": "P24"}, {"title": "附录 P25", "src": "./appendix-pages-final/gpt-appendix-p25.png", "kind": "appendix", "label": "P25"}, {"title": "附录 P26", "src": "./appendix-pages-final/gpt-appendix-p26.png", "kind": "appendix", "label": "P26"}, {"title": "附录 P27", "src": "./appendix-pages-final/gpt-appendix-p27.png", "kind": "appendix", "label": "P27"}, {"title": "附录 P28", "src": "./appendix-pages-final/gpt-appendix-p28.png", "kind": "appendix", "label": "P28"}, {"title": "附录 P29", "src": "./appendix-pages-final/gpt-appendix-p29.png", "kind": "appendix", "label": "P29"}, {"title": "附录 P30", "src": "./appendix-pages-final/gpt-appendix-p30.png", "kind": "appendix", "label": "P30"}, {"title": "附录 P31", "src": "./appendix-pages-final/gpt-appendix-p31.png", "kind": "appendix", "label": "P31"}, {"title": "附录 P32", "src": "./appendix-pages-final/gpt-appendix-p32.png", "kind": "appendix", "label": "P32"}, {"title": "附录 P33", "src": "./appendix-pages-final/gpt-appendix-p33.png", "kind": "appendix", "label": "P33"}, {"title": "附录 P34", "src": "./appendix-pages-final/gpt-appendix-p34.png", "kind": "appendix", "label": "P34"}, {"title": "附录 P35", "src": "./appendix-pages-final/gpt-appendix-p35.png", "kind": "appendix", "label": "P35"}, {"title": "附录 P36", "src": "./appendix-pages-final/gpt-appendix-p36.png", "kind": "appendix", "label": "P36"}, {"title": "附录 P37", "src": "./appendix-pages-final/gpt-appendix-p37.png", "kind": "appendix", "label": "P37"}, {"title": "附录 P38", "src": "./appendix-pages-final/gpt-appendix-p38.png", "kind": "appendix", "label": "P38"}, {"title": "附录 P39", "src": "./appendix-pages-final/gpt-appendix-p39.png", "kind": "appendix", "label": "P39"}, {"title": "附录 P40", "src": "./appendix-pages-final/gpt-appendix-p40.png", "kind": "appendix", "label": "P40"}];
+    let index = 0;
+    const pageImage = document.getElementById("pageImage");
+    const pageTitle = document.getElementById("pageTitle");
+    const pageNum = document.getElementById("pageNum");
+    const pageMeta = document.getElementById("pageMeta");
+    const progressFill = document.getElementById("progressFill");
+    const bottomNote = document.getElementById("bottomNote");
+    const toggleBtn = document.getElementById("toggleBtn");
+
+    function render() {
+      const page = pages[index];
+      pageImage.src = page.src;
+      pageTitle.textContent = page.title;
+      pageNum.textContent = String(index + 1).padStart(2, "0");
+      const metaMap = { slide: "PPT主页", appendix: "附录页" };
+      pageMeta.textContent = `${page.label} · ${metaMap[page.kind] || "页面"}`;
+      progressFill.style.width = `${((index + 1) / pages.length) * 100}%`;
+      bottomNote.textContent = `共 ${pages.length} 页`;
+      document.title = `GPT Image 2 黑皮书精简版 · ${page.title}`;
+    }
+    function next() { index = (index + 1) % pages.length; render(); }
+    function prev() { index = (index - 1 + pages.length) % pages.length; render(); }
+    function toggleUI() {
+      document.body.classList.toggle("ui-hidden");
+      toggleBtn.textContent = document.body.classList.contains("ui-hidden") ? "显示界面" : "隐藏界面";
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", next);
+    document.getElementById("prevBtn").addEventListener("click", prev);
+    toggleBtn.addEventListener("click", toggleUI);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") next();
+      if (e.key === "ArrowLeft" || e.key === "PageUp") prev();
+      if (e.key.toLowerCase() === "h") toggleUI();
+      if (e.key.toLowerCase() === "f") {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      }
+      if (e.key === "Home") { index = 0; render(); }
+      if (e.key === "End") { index = pages.length - 1; render(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

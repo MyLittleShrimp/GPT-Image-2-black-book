@@ -1,0 +1,13 @@
+# Local/intermediate production files
+archive/
+gpt-appendix PSD/
+magazine-samples/
+compressed-media/
+compressed-media-pdf/
+compressed-media-pdf2/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
